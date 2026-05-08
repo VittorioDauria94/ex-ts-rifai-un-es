@@ -40,3 +40,10 @@ export type Weather = {
   visibility: number;
 };
 
+export type DashboardData = {
+  city: string | null;
+  country: string | null;
+  temperature: number | null;
+  weather: string | null;
+  airport: string | null;
+};

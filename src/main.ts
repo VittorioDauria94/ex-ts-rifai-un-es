@@ -1,4 +1,4 @@
-import type { Airport, Destination, Weather } from "./types";
+import type { Airport, Destination, Weather, DashboardData } from "./types";
 
 function isAirport(data: unknown): data is Airport {
   return (
@@ -94,9 +94,17 @@ function isWeather(data: unknown): data is Weather {
   );
 }
 
-async function fetchJson(
+function isArrayOf<T>(
+  data: unknown,
+  validator: (item: unknown) => item is T,
+): data is T[] {
+  return Array.isArray(data) && data.every(validator);
+}
+
+async function fetchJson<T>(
   url: string,
-): Promise<Airport | Destination | Weather> {
+  validator: (item: unknown) => item is T,
+): Promise<T[]> {
   const resp = await fetch(url);
 
   if (!resp.ok) {
@@ -105,29 +113,36 @@ async function fetchJson(
 
   const data: unknown = await resp.json();
 
-  if (!isAirport(data) && !isDestination(data) && !isWeather(data)) {
+  if (!isArrayOf(data, validator)) {
     throw new Error("Formato dati non valido");
   }
 
   return data;
 }
 
-async function getDashboardData(query: string): Promise<{}> {
+async function getDashboardData(query: string): Promise<DashboardData> {
   try {
-    const destinationsData = fetchJson(
+    const destinationsData = fetchJson<Destination>(
       `http://localhost:3333/destinations?search=${query}`,
+      isDestination,
     );
-    const weathersData = fetchJson(
+
+    const weathersData = fetchJson<Weather>(
       `http://localhost:3333/weathers?search=${query}`,
+      isWeather,
     );
-    const airportsData = fetchJson(
+
+    const airportsData = fetchJson<Airport>(
       `http://localhost:3333/airports?search=${query}`,
+      isAirport,
     );
-    const promises = [destinationsData, weathersData, airportsData];
+
+    const promises = [destinationsData, weathersData, airportsData] as const;
+
     const [destinationsSettled, weathersSettled, airportsSettled] =
       await Promise.allSettled(promises);
 
-    const data = {
+    const data: DashboardData = {
       city: null,
       country: null,
       temperature: null,
@@ -181,7 +196,7 @@ async function getDashboardData(query: string): Promise<{}> {
 
 (async () => {
   try {
-    const data = await getDashboardData("vienna");
+    const data = await getDashboardData("london");
     console.log(`Dashboard data:`, data);
     let message = ``;
     if (data.city != null && data.country != null) {
